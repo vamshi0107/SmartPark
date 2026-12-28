@@ -17,7 +17,13 @@ export default function LoginPage({ onLoginSuccess }) {
       localStorage.setItem("smartpark_user", JSON.stringify(data.user));
       onLoginSuccess(data.user);
     } catch (err) {
-      setError(err.response?.data?.detail || "Invalid credentials. Check backend server & seed data.");
+      if (!err.response) {
+        setError(
+          "Cannot reach the backend API. If deployed on Vercel, deploy backend/ on Render/Railway and set VITE_API_BASE_URL in Vercel Environment Variables."
+        );
+      } else {
+        setError(err.response?.data?.detail || "Invalid credentials. Check backend server & seed data.");
+      }
     } finally {
       setLoading(false);
     }
