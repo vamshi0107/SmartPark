@@ -37,11 +37,18 @@ class ParkingSlotSerializer(serializers.ModelSerializer):
     def get_active_session(self, obj):
         if not obj.is_occupied:
             return None
-        session = (
-            obj.sessions.select_related("vehicle")
-            .filter(status=ParkingSession.Status.ACTIVE)
-            .first()
-        )
+        if hasattr(obj, "prefetched_active_sessions"):
+            session = (
+                obj.prefetched_active_sessions[0]
+                if obj.prefetched_active_sessions
+                else None
+            )
+        else:
+            session = (
+                obj.sessions.select_related("vehicle", "slot__zone")
+                .filter(status=ParkingSession.Status.ACTIVE)
+                .first()
+            )
         if not session:
             return None
         _, duration_mins, billed_hours, amount = session.compute_fee()

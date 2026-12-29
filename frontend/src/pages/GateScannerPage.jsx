@@ -54,11 +54,22 @@ export default function GateScannerPage({
   const [parkedFilter, setParkedFilter] = useState("");
   const [exitingPlate, setExitingPlate] = useState("");
 
-  stateRef.current = { mode, vehicleType, strategy, preferredSlot, autoProcess, paymentMode };
+  stateRef.current = {
+    mode,
+    vehicleType,
+    strategy,
+    preferredSlot,
+    autoProcess,
+    paymentMode,
+  };
 
   const pushEvent = (evt) => {
     setRecentEvents((prev) => [
-      { id: `${Date.now()}-${Math.random()}`, time: new Date().toLocaleTimeString("en-IN"), ...evt },
+      {
+        id: `${Date.now()}-${Math.random()}`,
+        time: new Date().toLocaleTimeString("en-IN"),
+        ...evt,
+      },
       ...prev.slice(0, 5),
     ]);
   };
@@ -86,12 +97,18 @@ export default function GateScannerPage({
     setCameraError("");
     setFeedback(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("This browser does not support live camera access. Use Upload Image instead.");
+      setCameraError(
+        "This browser does not support live camera access. Use Upload Image instead.",
+      );
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: {
+          facingMode: "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
         audio: false,
       });
       streamRef.current = stream;
@@ -107,7 +124,7 @@ export default function GateScannerPage({
       setCameraError(
         err.name === "NotAllowedError"
           ? "Camera permission denied. Allow camera access in browser settings or switch to Upload Image."
-          : `Could not start camera: ${err.message}`
+          : `Could not start camera: ${err.message}`,
       );
       setCameraActive(false);
     }
@@ -129,7 +146,9 @@ export default function GateScannerPage({
   const loadParkedVehicles = async () => {
     setParkedLoading(true);
     try {
-      const { data } = await api.get("/slots/", { params: { is_occupied: "true" } });
+      const { data } = await api.get("/slots/", {
+        params: { is_occupied: "true" },
+      });
       setParkedSlots((data.slots || []).filter((s) => s.active_session));
     } catch {
       setParkedSlots([]);
@@ -170,7 +189,8 @@ export default function GateScannerPage({
     const cleanPlate = targetPlate.toUpperCase().replace(/\s/g, "").trim();
     if (!cleanPlate) return;
 
-    const effectiveVehicleType = vehicleTypeOverride || stateRef.current.vehicleType;
+    const effectiveVehicleType =
+      vehicleTypeOverride || stateRef.current.vehicleType;
     setSubmitting(true);
     setDuplicateInfo(null);
     try {
@@ -184,18 +204,30 @@ export default function GateScannerPage({
           detected_plate: rawDetected || cleanPlate,
           confidence: scanMeta?.confidence || 0,
           processing_time_ms: scanMeta?.processing_time_ms || 0,
-          ocr_engine: scanMeta?.ocr_engine || (isAuto ? "live-camera" : "manual"),
+          ocr_engine:
+            scanMeta?.ocr_engine || (isAuto ? "live-camera" : "manual"),
           bbox: scanMeta?.bbox || {},
         });
-        setFeedback({ type: "success", text: isAuto ? `AUTO-ENTRY: ${data.message}` : data.message });
-        pushEvent({ type: "entry", plate: cleanPlate, text: data.message, auto: isAuto });
+        setFeedback({
+          type: "success",
+          text: isAuto ? `AUTO-ENTRY: ${data.message}` : data.message,
+        });
+        pushEvent({
+          type: "entry",
+          plate: cleanPlate,
+          text: data.message,
+          auto: isAuto,
+        });
         setPlate("");
         setDetectedPlate("");
         setOwnerName("");
         setPreferredSlot("");
         if (!isAuto) clearUploadedImage();
         cooldownRef.current[cleanPlate] = Date.now() + PLATE_COOLDOWN_MS;
-        await loadRecommendations(effectiveVehicleType, stateRef.current.strategy);
+        await loadRecommendations(
+          effectiveVehicleType,
+          stateRef.current.strategy,
+        );
       } else {
         const { data } = await api.post("/sessions/exit/", {
           plate_number: cleanPlate,
@@ -203,9 +235,13 @@ export default function GateScannerPage({
           detected_plate: rawDetected || cleanPlate,
           confidence: scanMeta?.confidence || 0,
           processing_time_ms: scanMeta?.processing_time_ms || 0,
-          ocr_engine: scanMeta?.ocr_engine || (isAuto ? "live-camera" : "manual"),
+          ocr_engine:
+            scanMeta?.ocr_engine || (isAuto ? "live-camera" : "manual"),
         });
-        setFeedback({ type: "success", text: isAuto ? `AUTO-EXIT: ${data.message}` : data.message });
+        setFeedback({
+          type: "success",
+          text: isAuto ? `AUTO-EXIT: ${data.message}` : data.message,
+        });
         setReceipt(data.receipt);
         pushEvent({
           type: "exit",
@@ -220,9 +256,18 @@ export default function GateScannerPage({
         await loadParkedVehicles();
       }
     } catch (err) {
-      const detail = err.response?.data?.detail || "Operation failed. Please check the plate number.";
-      setFeedback({ type: "error", text: isAuto ? `[AUTO] ${detail}` : detail });
-      if (isEntry && err.response?.status === 409 && err.response?.data?.slot_code) {
+      const detail =
+        err.response?.data?.detail ||
+        "Operation failed. Please check the plate number.";
+      setFeedback({
+        type: "error",
+        text: isAuto ? `[AUTO] ${detail}` : detail,
+      });
+      if (
+        isEntry &&
+        err.response?.status === 409 &&
+        err.response?.data?.slot_code
+      ) {
         setDuplicateInfo({
           plate: cleanPlate,
           slotCode: err.response.data.slot_code,
@@ -230,7 +275,12 @@ export default function GateScannerPage({
       }
       if (isAuto) {
         cooldownRef.current[cleanPlate] = Date.now() + 10000;
-        pushEvent({ type: "warn", plate: cleanPlate, text: detail, auto: true });
+        pushEvent({
+          type: "warn",
+          plate: cleanPlate,
+          text: detail,
+          auto: true,
+        });
       }
     } finally {
       setSubmitting(false);
@@ -249,15 +299,24 @@ export default function GateScannerPage({
     setLiveStatus("Scanning frame for license plate...");
 
     try {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      const maxWidth = 960;
+      const scale = Math.min(1, maxWidth / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas
+        .getContext("2d")
+        .drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.7),
+      );
       if (!blob) return;
 
       const formData = new FormData();
       formData.append("image", blob, "live_gate_frame.jpg");
-      formData.append("vehicle_type", isEntry ? stateRef.current.vehicleType : "auto");
+      formData.append(
+        "vehicle_type",
+        isEntry ? stateRef.current.vehicleType : "auto",
+      );
 
       const { data } = await api.post("/anpr/scan/", formData, {
         headers: { "Content-Type": "multipart/form-data" },
@@ -271,7 +330,11 @@ export default function GateScannerPage({
       }
 
       const detectedType = data.detected_vehicle_type;
-      if (isEntry && (detectedType === "car" || detectedType === "bike") && detectedType !== stateRef.current.vehicleType) {
+      if (
+        isEntry &&
+        (detectedType === "car" || detectedType === "bike") &&
+        detectedType !== stateRef.current.vehicleType
+      ) {
         setVehicleType(detectedType);
         setPreferredSlot("");
       }
@@ -287,8 +350,13 @@ export default function GateScannerPage({
         return;
       }
 
-      if (stateRef.current.autoProcess && data.confidence >= MIN_AUTO_CONFIDENCE) {
-        setLiveStatus(`Locked ${found} (${data.confidence}%) — auto-processing...`);
+      if (
+        stateRef.current.autoProcess &&
+        data.confidence >= MIN_AUTO_CONFIDENCE
+      ) {
+        setLiveStatus(
+          `Locked ${found} (${data.confidence}%) — auto-processing...`,
+        );
         await executeEntryOrExit({
           targetPlate: found,
           rawDetected: found,
@@ -297,9 +365,13 @@ export default function GateScannerPage({
           isAuto: true,
         });
       } else if (stateRef.current.autoProcess) {
-        setLiveStatus(`Detected ${found} (${data.confidence}% < ${MIN_AUTO_CONFIDENCE}%) — confirm manually`);
+        setLiveStatus(
+          `Detected ${found} (${data.confidence}% < ${MIN_AUTO_CONFIDENCE}%) — confirm manually`,
+        );
       } else {
-        setLiveStatus(`Detected ${found} (${data.confidence}%) — ready to confirm`);
+        setLiveStatus(
+          `Detected ${found} (${data.confidence}%) — ready to confirm`,
+        );
       }
     } catch {
       setLiveStatus("Scan error — retrying...");
@@ -336,7 +408,11 @@ export default function GateScannerPage({
       setScanResult(data);
       setDetectedPlate(data.detected_plate || "");
       setPlate(data.detected_plate || "");
-      if (isEntry && (data.detected_vehicle_type === "car" || data.detected_vehicle_type === "bike")) {
+      if (
+        isEntry &&
+        (data.detected_vehicle_type === "car" ||
+          data.detected_vehicle_type === "bike")
+      ) {
         if (data.detected_vehicle_type !== vehicleType) {
           setVehicleType(data.detected_vehicle_type);
           setPreferredSlot("");
@@ -347,7 +423,9 @@ export default function GateScannerPage({
     } catch (err) {
       setFeedback({
         type: "error",
-        text: err.response?.data?.detail || "ANPR scan failed. You can enter the plate manually.",
+        text:
+          err.response?.data?.detail ||
+          "ANPR scan failed. You can enter the plate manually.",
       });
     } finally {
       setScanning(false);
@@ -384,7 +462,13 @@ export default function GateScannerPage({
       }
       if (e.key !== "Enter" || receipt || submitting || !plate.trim()) return;
       const tag = (e.target?.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "label") {
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        tag === "button" ||
+        tag === "label"
+      ) {
         return;
       }
       e.preventDefault();
@@ -398,7 +482,21 @@ export default function GateScannerPage({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [plate, detectedPlate, scanResult, receipt, submitting, isEntry, vehicleType, strategy, preferredSlot, ownerName, paymentMode, cameraActive, inputSource]);
+  }, [
+    plate,
+    detectedPlate,
+    scanResult,
+    receipt,
+    submitting,
+    isEntry,
+    vehicleType,
+    strategy,
+    preferredSlot,
+    ownerName,
+    paymentMode,
+    cameraActive,
+    inputSource,
+  ]);
 
   const handleRowExit = async (slot) => {
     const targetPlate = slot.active_session?.plate_number;
@@ -421,7 +519,12 @@ export default function GateScannerPage({
   };
 
   const fmtEntryTime = (iso) =>
-    iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—";
+    iso
+      ? new Date(iso).toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "—";
 
   const filteredParked = parkedSlots.filter((s) => {
     const q = parkedFilter.trim().toUpperCase();
@@ -435,7 +538,8 @@ export default function GateScannerPage({
   const isOverride =
     detectedPlate &&
     plate &&
-    detectedPlate.toUpperCase().replace(/\s/g, "") !== plate.toUpperCase().replace(/\s/g, "");
+    detectedPlate.toUpperCase().replace(/\s/g, "") !==
+      plate.toUpperCase().replace(/\s/g, "");
 
   return (
     <div className="space-y-6">
@@ -450,7 +554,9 @@ export default function GateScannerPage({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider">
             <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
-            {isEntry ? "Entry Gate · Automated Check-In" : "Exit Gate · Automated Checkout & Billing"}
+            {isEntry
+              ? "Entry Gate · Automated Check-In"
+              : "Exit Gate · Automated Checkout & Billing"}
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">
             {isEntry ? "Vehicle Entry Gate" : "Vehicle Exit Gate"}
@@ -471,7 +577,11 @@ export default function GateScannerPage({
           </div>
           {isEntry && recommendedSlot && (
             <div className="text-xs text-white/90">
-              Next auto: <span className="font-mono font-bold">{recommendedSlot.slot_code}</span> ({recommendedSlot.distance_from_gate}m)
+              Next auto:{" "}
+              <span className="font-mono font-bold">
+                {recommendedSlot.slot_code}
+              </span>{" "}
+              ({recommendedSlot.distance_from_gate}m)
             </div>
           )}
         </div>
@@ -523,7 +633,10 @@ export default function GateScannerPage({
                     : "bg-amber-100 text-amber-800"
                 }`}
               >
-                {scanResult.detected_plate ? `${scanResult.confidence}%` : "No match"} ·{" "}
+                {scanResult.detected_plate
+                  ? `${scanResult.confidence}%`
+                  : "No match"}{" "}
+                ·{" "}
                 {scanResult.processing_time_ms >= 1000
                   ? `${(scanResult.processing_time_ms / 1000).toFixed(1)}s`
                   : `${scanResult.processing_time_ms}ms`}
@@ -551,8 +664,8 @@ export default function GateScannerPage({
                           scanning
                             ? "border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.45)]"
                             : scanResult?.detected_plate
-                            ? "border-emerald-400 shadow-[0_0_24px_rgba(52,211,153,0.5)]"
-                            : "border-white/75"
+                              ? "border-emerald-400 shadow-[0_0_24px_rgba(52,211,153,0.5)]"
+                              : "border-white/75"
                         }`}
                       />
                     </div>
@@ -566,7 +679,9 @@ export default function GateScannerPage({
                 {!cameraActive && (
                   <div className="max-w-md space-y-3 px-6 text-center text-xs text-slate-300">
                     <div className="text-base font-bold text-white">
-                      {isEntry ? "Entry Gate Live Camera" : "Exit Gate Live Camera"}
+                      {isEntry
+                        ? "Entry Gate Live Camera"
+                        : "Exit Gate Live Camera"}
                     </div>
                     <p className="text-sm leading-relaxed text-slate-300">
                       Point your camera at an approaching plate to automatically{" "}
@@ -578,7 +693,9 @@ export default function GateScannerPage({
                       type="button"
                       onClick={startCamera}
                       className={`rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-md transition ${
-                        isEntry ? "bg-blue-700 hover:bg-blue-600" : "bg-cyan-800 hover:bg-cyan-700"
+                        isEntry
+                          ? "bg-blue-700 hover:bg-blue-600"
+                          : "bg-cyan-800 hover:bg-cyan-700"
                       }`}
                     >
                       Start Live Camera
@@ -637,7 +754,8 @@ export default function GateScannerPage({
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600">
-                <span className="font-bold text-slate-900">Camera Status:</span> {liveStatus}
+                <span className="font-bold text-slate-900">Camera Status:</span>{" "}
+                {liveStatus}
               </div>
             </div>
           ) : (
@@ -658,10 +776,18 @@ export default function GateScannerPage({
                 <div className="space-y-2">
                   <div
                     className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl ${
-                      isEntry ? "bg-indigo-100 text-indigo-600" : "bg-emerald-100 text-emerald-600"
+                      isEntry
+                        ? "bg-indigo-100 text-indigo-600"
+                        : "bg-emerald-100 text-emerald-600"
                     }`}
                   >
-                    <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg
+                      className="h-6 w-6"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                       <polyline points="17 8 12 3 7 8" />
                       <line x1="12" y1="3" x2="12" y2="15" />
@@ -671,7 +797,8 @@ export default function GateScannerPage({
                     Click to upload a vehicle plate image
                   </div>
                   <div className="text-xs text-slate-500">
-                    Supports JPG / PNG front & rear plates — or switch to <strong>Live Camera</strong> above
+                    Supports JPG / PNG front & rear plates — or switch to{" "}
+                    <strong>Live Camera</strong> above
                   </div>
                 </div>
               )}
@@ -695,14 +822,18 @@ export default function GateScannerPage({
             <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-700">Engine: {scanResult.ocr_engine}</span>
+                  <span className="font-bold text-slate-700">
+                    Engine: {scanResult.ocr_engine}
+                  </span>
                   {scanResult.detected_vehicle_type && (
                     <span className="rounded bg-blue-100 px-2 py-0.5 font-semibold uppercase text-blue-800">
                       {scanResult.detected_vehicle_type}
                     </span>
                   )}
                 </div>
-                <span className="font-mono text-slate-500">Raw: {scanResult.raw_text || "—"}</span>
+                <span className="font-mono text-slate-500">
+                  Raw: {scanResult.raw_text || "—"}
+                </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(scanResult.steps_completed || []).map((step) => (
@@ -725,14 +856,21 @@ export default function GateScannerPage({
 
         {/* Card 2: Confirmation Form + Recent Activity (5 cols) */}
         <div className="space-y-5 lg:col-span-5">
-          <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          >
             <h2 className="text-base font-bold text-slate-900">
-              {isEntry ? "Confirm Plate & Slot Assignment" : "Confirm Plate & Generate Receipt"}
+              {isEntry
+                ? "Confirm Plate & Slot Assignment"
+                : "Confirm Plate & Generate Receipt"}
             </h2>
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-700">License Plate Number</label>
+                <label className="text-xs font-semibold text-slate-700">
+                  License Plate Number
+                </label>
                 {isOverride && (
                   <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
                     Override logged
@@ -754,7 +892,9 @@ export default function GateScannerPage({
               <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">Vehicle Type</label>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Vehicle Type
+                    </label>
                     <select
                       value={vehicleType}
                       onChange={(e) => {
@@ -769,7 +909,9 @@ export default function GateScannerPage({
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-700">Auto-Assign Strategy</label>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Auto-Assign Strategy
+                    </label>
                     <select
                       value={strategy}
                       onChange={(e) => {
@@ -786,8 +928,12 @@ export default function GateScannerPage({
 
                 <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-700">Slot Allocation</span>
-                    <span className="font-mono text-slate-500">{freeSlots.length} free</span>
+                    <span className="font-bold text-slate-700">
+                      Slot Allocation
+                    </span>
+                    <span className="font-mono text-slate-500">
+                      {freeSlots.length} free
+                    </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button
@@ -825,7 +971,9 @@ export default function GateScannerPage({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">Owner Name (optional)</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Owner Name (optional)
+                  </label>
                   <input
                     type="text"
                     value={ownerName}
@@ -839,7 +987,9 @@ export default function GateScannerPage({
 
             {!isEntry && (
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">Payment Mode</label>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Payment Mode
+                </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { id: "upi", label: "UPI" },
@@ -881,7 +1031,8 @@ export default function GateScannerPage({
                     onClick={() => onJumpToExit(duplicateInfo.plate)}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-slate-800"
                   >
-                    Go to Exit Gate for {duplicateInfo.plate} (Lot {duplicateInfo.slotCode}) →
+                    Go to Exit Gate for {duplicateInfo.plate} (Lot{" "}
+                    {duplicateInfo.slotCode}) →
                   </button>
                 )}
               </div>
@@ -891,25 +1042,47 @@ export default function GateScannerPage({
               type="submit"
               disabled={submitting || !plate.trim()}
               className={`w-full cursor-pointer rounded-xl py-3 text-sm font-bold text-white shadow-sm transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 ${
-                isEntry ? "bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800" : "bg-gradient-to-r from-slate-800 to-cyan-900 hover:from-slate-900 hover:to-cyan-950"
+                isEntry
+                  ? "bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800"
+                  : "bg-gradient-to-r from-slate-800 to-cyan-900 hover:from-slate-900 hover:to-cyan-950"
               }`}
             >
               {submitting
                 ? "Processing..."
                 : isEntry
-                ? preferredSlot
-                  ? `Assign Selected Slot ${preferredSlot}  ↵`
-                  : recommendedSlot
-                  ? `Auto-Assign Slot ${recommendedSlot.slot_code} (${recommendedSlot.distance_from_gate}m)  ↵`
-                  : "Auto-Assign Free Slot  ↵"
-                : `Checkout & Receipt (${paymentMode.toUpperCase()})  ↵`}
+                  ? preferredSlot
+                    ? `Assign Selected Slot ${preferredSlot}  ↵`
+                    : recommendedSlot
+                      ? `Auto-Assign Slot ${recommendedSlot.slot_code} (${recommendedSlot.distance_from_gate}m)  ↵`
+                      : "Auto-Assign Free Slot  ↵"
+                  : `Checkout & Receipt (${paymentMode.toUpperCase()})  ↵`}
             </button>
 
             <div className="flex flex-wrap items-center justify-center gap-3 border-t border-slate-100 pt-3 text-xs text-slate-400">
-              <span><kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-600">Enter</kbd> Submit</span>
-              <span><kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-600">F2</kbd> Focus Plate</span>
-              <span><kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-600">F4</kbd> Scan Frame</span>
-              <span><kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-600">Esc</kbd> Close Receipt</span>
+              <span>
+                <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-600">
+                  Enter
+                </kbd>{" "}
+                Submit
+              </span>
+              <span>
+                <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-600">
+                  F2
+                </kbd>{" "}
+                Focus Plate
+              </span>
+              <span>
+                <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-600">
+                  F4
+                </kbd>{" "}
+                Scan Frame
+              </span>
+              <span>
+                <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-slate-600">
+                  Esc
+                </kbd>{" "}
+                Close Receipt
+              </span>
             </div>
           </form>
 
@@ -926,8 +1099,8 @@ export default function GateScannerPage({
                       ev.type === "entry"
                         ? "border-indigo-100 bg-indigo-50/50 text-indigo-900"
                         : ev.type === "exit"
-                        ? "border-emerald-100 bg-emerald-50/50 text-emerald-900"
-                        : "border-amber-200 bg-amber-50 text-amber-900"
+                          ? "border-emerald-100 bg-emerald-50/50 text-emerald-900"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
                     }`}
                   >
                     <div>
@@ -939,7 +1112,9 @@ export default function GateScannerPage({
                       )}
                       <div className="text-slate-600">{ev.text}</div>
                     </div>
-                    <span className="shrink-0 font-mono text-slate-400">{ev.time}</span>
+                    <span className="shrink-0 font-mono text-slate-400">
+                      {ev.time}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -954,10 +1129,13 @@ export default function GateScannerPage({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Currently Parked Vehicles — Manual Exit Fallback ({parkedSlots.length})
+                Currently Parked Vehicles — Manual Exit Fallback (
+                {parkedSlots.length})
               </h2>
               <p className="text-xs text-slate-500">
-                If live camera or upload misses a plate, click <strong>Exit & Receipt</strong> to vacate the lot and print the bill instantly.
+                If live camera or upload misses a plate, click{" "}
+                <strong>Exit & Receipt</strong> to vacate the lot and print the
+                bill instantly.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -993,13 +1171,19 @@ export default function GateScannerPage({
               <tbody className="divide-y divide-slate-100">
                 {parkedLoading ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">
+                    <td
+                      colSpan={6}
+                      className="px-4 py-8 text-center text-sm text-slate-500"
+                    >
                       Loading parked vehicles...
                     </td>
                   </tr>
                 ) : filteredParked.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">
+                    <td
+                      colSpan={6}
+                      className="px-4 py-8 text-center text-sm text-slate-500"
+                    >
                       {parkedSlots.length === 0
                         ? "No vehicles are currently parked."
                         : "No parked vehicle matches your search."}
@@ -1008,7 +1192,8 @@ export default function GateScannerPage({
                 ) : (
                   filteredParked.map((slot) => {
                     const sess = slot.active_session;
-                    const busy = submitting && exitingPlate === sess.plate_number;
+                    const busy =
+                      submitting && exitingPlate === sess.plate_number;
                     return (
                       <tr key={slot.id} className="hover:bg-slate-50/80">
                         <td className="px-4 py-3.5 font-mono text-sm font-extrabold text-indigo-700">
@@ -1020,7 +1205,10 @@ export default function GateScannerPage({
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-xs text-slate-600">
-                          <span className="font-semibold uppercase text-slate-800">{slot.vehicle_type}</span> · {slot.zone_name}
+                          <span className="font-semibold uppercase text-slate-800">
+                            {slot.vehicle_type}
+                          </span>{" "}
+                          · {slot.zone_name}
                         </td>
                         <td className="px-4 py-3.5 font-mono text-xs text-slate-700">
                           <span>{fmtEntryTime(sess.entry_time)}</span>

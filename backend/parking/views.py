@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -53,7 +53,16 @@ class SlotListView(generics.ListAPIView):
     serializer_class = ParkingSlotSerializer
 
     def get_queryset(self):
-        qs = ParkingSlot.objects.select_related("zone").prefetch_related("sessions__vehicle").all()
+        active_sessions = ParkingSession.objects.select_related(
+            "vehicle", "slot__zone"
+        ).filter(status=ParkingSession.Status.ACTIVE)
+        qs = ParkingSlot.objects.select_related("zone").prefetch_related(
+            Prefetch(
+                "sessions",
+                queryset=active_sessions,
+                to_attr="prefetched_active_sessions",
+            )
+        ).all()
         vehicle_type = self.request.query_params.get("vehicle_type")
         is_occupied = self.request.query_params.get("is_occupied")
         zone_id = self.request.query_params.get("zone")
@@ -66,10 +75,10 @@ class SlotListView(generics.ListAPIView):
         return qs
 
     def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
-        serializer = self.get_serializer(queryset, many=True)
-        total = queryset.count()
-        occupied = queryset.filter(is_occupied=True).count()
+        slots = list(self.get_queryset())
+        serializer = self.get_serializer(slots, many=True)
+        total = len(slots)
+        occupied = sum(1 for s in slots if s.is_occupied)
         return Response(
             {
                 "summary": {
@@ -80,7 +89,6 @@ class SlotListView(generics.ListAPIView):
                 "slots": serializer.data,
             }
         )
-
 
 class SessionListView(generics.ListAPIView):
     serializer_class = ParkingSessionSerializer

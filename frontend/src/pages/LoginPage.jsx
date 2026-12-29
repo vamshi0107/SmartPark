@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import api from "../api/client";
 
 export default function LoginPage({ onLoginSuccess }) {
@@ -6,6 +6,11 @@ export default function LoginPage({ onLoginSuccess }) {
   const [password, setPassword] = useState("operator123");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Silently wake up the Render backend as soon as the login page opens
+  useEffect(() => {
+    api.get("/health/").catch(() => {});
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -19,10 +24,13 @@ export default function LoginPage({ onLoginSuccess }) {
     } catch (err) {
       if (!err.response) {
         setError(
-          "Cannot reach the backend API. If deployed on Vercel, deploy backend/ on Render/Railway and set VITE_API_BASE_URL in Vercel Environment Variables."
+          "Cannot reach the backend API. If deployed on Vercel, deploy backend/ on Render/Railway and set VITE_API_BASE_URL in Vercel Environment Variables.",
         );
       } else {
-        setError(err.response?.data?.detail || "Invalid credentials. Check backend server & seed data.");
+        setError(
+          err.response?.data?.detail ||
+            "Invalid credentials. Check backend server & seed data.",
+        );
       }
     } finally {
       setLoading(false);
@@ -47,14 +55,20 @@ export default function LoginPage({ onLoginSuccess }) {
             SP
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">SmartPark Portal</h1>
-            <p className="text-xs text-slate-500">Full-Stack ANPR Parking Management System</p>
+            <h1 className="text-xl font-bold text-slate-900">
+              SmartPark Portal
+            </h1>
+            <p className="text-xs text-slate-500">
+              Full-Stack ANPR Parking Management System
+            </p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">Username</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Username
+            </label>
             <input
               type="text"
               required
@@ -66,7 +80,9 @@ export default function LoginPage({ onLoginSuccess }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-700">Password</label>
+            <label className="mb-1 block text-xs font-medium text-slate-700">
+              Password
+            </label>
             <input
               type="password"
               required
@@ -93,7 +109,9 @@ export default function LoginPage({ onLoginSuccess }) {
         </form>
 
         <div className="mt-6 border-t border-slate-200 pt-4">
-          <div className="mb-2 text-xs font-medium text-slate-500">Quick demo credentials:</div>
+          <div className="mb-2 text-xs font-medium text-slate-500">
+            Quick demo credentials:
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
